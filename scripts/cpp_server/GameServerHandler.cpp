@@ -1,12 +1,11 @@
 // ============================================================================
 // GameServerHandler.cpp - GameServer 端客户端请求处理实现
 // ============================================================================
-// C++98 严格模式
+// C++98 严格模式, 允许使用 STL 容器
 // ============================================================================
 
 #include "IMatchManager.h"
 #include "MahjongRoom.h"
-#include <cstring>
 
 // ============================================================================
 // 构造/析构
@@ -63,7 +62,7 @@ bool GameServerHandler::OnClientRequest(const ClientProtocol::ClientRequest& req
     case ClientProtocol::RequestType::DECLARE_ACTION:
         return room_->OnDeclareAction(playerIdx,
                                        static_cast<Action::Enum>(req.action),
-                                       req.chiTiles);
+                                       req.chiChoice);
 
     case ClientProtocol::RequestType::ZI_MO:
         return room_->OnZiMo(playerIdx);
@@ -125,10 +124,11 @@ bool GameServerHandler::OnCreateRoom(const SS2GS_CreateRoom& msg)
 //     if (luaTable.HasKey("chiTiles"))
 //     {
 //         LuaTable chiTable = luaTable.GetTable("chiTiles");
-//         for (int i = 0; i < 3; ++i)
-//         {
-//             req.chiTiles[i] = chiTable.GetInt(i + 1);
-//         }
+//         req.chiChoice = ChiOption(
+//             chiTable.GetInt(1),
+//             chiTable.GetInt(2),
+//             chiTable.GetInt(3)
+//         );
 //     }
 //
 //     return OnClientRequest(req);

@@ -116,8 +116,8 @@ namespace MahjongConfig {
     static const int BASE_SCORE     = 8;    // 基础底分
     static const int INITIAL_SCORE  = 500;  // 初始分数
 
-    static const float AI_THINK_MIN;        // 在 cpp 定义
-    static const float AI_THINK_MAX;        // 在 cpp 定义
+    static const float AI_THINK_MIN = 2.0f;
+    static const float AI_THINK_MAX = 3.0f;
 }
 
 // ============================================================================

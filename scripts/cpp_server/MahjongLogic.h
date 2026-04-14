@@ -118,6 +118,18 @@ namespace FanCalc {
     // 字一色
     bool IsZiYiSe(const std::vector<int>& tiles);
 
+    // 大四喜（四风刻/杠）
+    bool IsDaSiXi(const std::vector<int>& hand,
+                  const std::vector<Meld>& melds);
+
+    // 小四喜（三风刻 + 一风对）
+    bool IsXiaoSiXi(const std::vector<int>& hand,
+                    const std::vector<Meld>& melds);
+
+    // 一条龙（同花色 1-9）
+    bool IsQingLong(const std::vector<int>& hand,
+                    const std::vector<Meld>& melds);
+
 } // namespace FanCalc
 
 #endif // MAHJONG_LOGIC_H

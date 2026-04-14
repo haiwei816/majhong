@@ -14,9 +14,6 @@
 // MahjongDefs 中声明的全局数据定义
 // ============================================================================
 
-const float MahjongConfig::AI_THINK_MIN = 2.0f;
-const float MahjongConfig::AI_THINK_MAX = 3.0f;
-
 const FanInfo FAN_TABLE[] = {
     /* PING_HU    */ FanInfo("\xe5\xb9\xb3\xe8\x83\xa1",       1),  // 平胡
     /* ZI_MO      */ FanInfo("\xe8\x87\xaa\xe6\x91\xb8",       1),  // 自摸
@@ -413,6 +410,22 @@ FanResult FanCalc::CalcScore(const std::vector<int>& hand,
         result.fans.push_back(FanType::ZI_YI_SE);
     }
 
+    // 大四喜 / 小四喜（互斥）
+    if (IsDaSiXi(hand, melds))
+    {
+        result.fans.push_back(FanType::DA_SI_XI);
+    }
+    else if (IsXiaoSiXi(hand, melds))
+    {
+        result.fans.push_back(FanType::XIAO_SI_XI);
+    }
+
+    // 一条龙
+    if (IsQingLong(hand, melds))
+    {
+        result.fans.push_back(FanType::QING_LONG);
+    }
+
     // 平胡（兜底）
     if (result.fans.empty())
     {
@@ -475,6 +488,7 @@ bool FanCalc::IsQingYiSe(const std::vector<int>& tiles)
 bool FanCalc::IsHunYiSe(const std::vector<int>& tiles)
 {
     int numSuit = -1;
+    bool hasHonor = false;
     for (size_t i = 0; i < tiles.size(); ++i)
     {
         int suit = TileCode::GetSuit(tiles[i]);
@@ -489,8 +503,12 @@ bool FanCalc::IsHunYiSe(const std::vector<int>& tiles)
                 return false;
             }
         }
+        else
+        {
+            hasHonor = true;
+        }
     }
-    return numSuit >= 0;  // 必须包含至少一种数牌
+    return numSuit >= 0 && hasHonor;  // 必须同时包含数牌和字牌
 }
 
 bool FanCalc::IsZiYiSe(const std::vector<int>& tiles)
@@ -500,4 +518,90 @@ bool FanCalc::IsZiYiSe(const std::vector<int>& tiles)
         if (TileCode::IsNumberTile(tiles[i])) return false;
     }
     return !tiles.empty();
+}
+
+// ============================================================================
+// 大四喜: 四种风牌各成刻子/杠
+// ============================================================================
+
+bool FanCalc::IsDaSiXi(const std::vector<int>& hand,
+                        const std::vector<Meld>& melds)
+{
+    // 统计所有牌（手牌 + 副露）
+    std::map<int, int> allCounts;
+    for (size_t i = 0; i < hand.size(); ++i)
+        ++allCounts[hand[i]];
+    for (size_t m = 0; m < melds.size(); ++m)
+        for (size_t t = 0; t < melds[m].tiles.size(); ++t)
+            ++allCounts[melds[m].tiles[t]];
+
+    // 四种风牌各需 >= 3 张
+    for (int v = 1; v <= 4; ++v)
+    {
+        int code = TileCode::Encode(MahjongSuit::FENG, v);
+        std::map<int, int>::const_iterator it = allCounts.find(code);
+        int cnt = (it != allCounts.end()) ? it->second : 0;
+        if (cnt < 3) return false;
+    }
+    return true;
+}
+
+// ============================================================================
+// 小四喜: 三种风牌成刻 + 一种风牌成对
+// ============================================================================
+
+bool FanCalc::IsXiaoSiXi(const std::vector<int>& hand,
+                          const std::vector<Meld>& melds)
+{
+    std::map<int, int> allCounts;
+    for (size_t i = 0; i < hand.size(); ++i)
+        ++allCounts[hand[i]];
+    for (size_t m = 0; m < melds.size(); ++m)
+        for (size_t t = 0; t < melds[m].tiles.size(); ++t)
+            ++allCounts[melds[m].tiles[t]];
+
+    int tripletCount = 0;
+    int pairCount = 0;
+    for (int v = 1; v <= 4; ++v)
+    {
+        int code = TileCode::Encode(MahjongSuit::FENG, v);
+        std::map<int, int>::const_iterator it = allCounts.find(code);
+        int cnt = (it != allCounts.end()) ? it->second : 0;
+        if (cnt >= 3) ++tripletCount;
+        else if (cnt == 2) ++pairCount;
+    }
+    return tripletCount == 3 && pairCount >= 1;
+}
+
+// ============================================================================
+// 一条龙: 同一花色包含 1-9 各至少一张
+// ============================================================================
+
+bool FanCalc::IsQingLong(const std::vector<int>& hand,
+                          const std::vector<Meld>& melds)
+{
+    std::map<int, int> allCounts;
+    for (size_t i = 0; i < hand.size(); ++i)
+        ++allCounts[hand[i]];
+    for (size_t m = 0; m < melds.size(); ++m)
+        for (size_t t = 0; t < melds[m].tiles.size(); ++t)
+            ++allCounts[melds[m].tiles[t]];
+
+    // 检查万/条/筒任一花色是否包含 1-9
+    for (int suit = 1; suit <= 3; ++suit)
+    {
+        bool hasAll = true;
+        for (int v = 1; v <= 9; ++v)
+        {
+            int code = TileCode::Encode(suit, v);
+            std::map<int, int>::const_iterator it = allCounts.find(code);
+            if (it == allCounts.end() || it->second < 1)
+            {
+                hasAll = false;
+                break;
+            }
+        }
+        if (hasAll) return true;
+    }
+    return false;
 }

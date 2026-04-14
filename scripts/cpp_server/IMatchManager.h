@@ -8,13 +8,15 @@
 // GameServer 通过 OnClientRequest 接收客户端 Lua 协议.
 // 跨服通信使用自定义 C++ 结构体 (柔性数组).
 //
-// C++98 严格模式
+// C++98 严格模式, 允许使用 STL 容器
 // ============================================================================
 
 #ifndef I_MATCH_MANAGER_H
 #define I_MATCH_MANAGER_H
 
 #include "MahjongDefs.h"
+#include <string>
+#include <vector>
 
 // ============================================================================
 // 前向声明
@@ -26,10 +28,11 @@ class MahjongRoom;
 // 匹配请求
 // ============================================================================
 struct MatchRequest {
-    int     userId;
-    int     rating;         // ELO 或段位
-    int     gameMode;       // 0=快速赛, 1=排位赛, 2=好友房
-    int     requestTime;    // 请求时间戳(秒)
+    int         userId;
+    int         rating;         // ELO 或段位
+    int         gameMode;       // 0=快速赛, 1=排位赛, 2=好友房
+    int         requestTime;    // 请求时间戳(秒)
+    std::string nickname;       // 玩家昵称
 
     MatchRequest()
         : userId(0), rating(0), gameMode(0), requestTime(0)
@@ -39,22 +42,25 @@ struct MatchRequest {
 // ============================================================================
 // 匹配结果
 // ============================================================================
+struct MatchPlayerInfo {
+    int         userId;
+    int         rating;
+    int         seatIdx;        // 座位号 0-3
+    std::string nickname;
+
+    MatchPlayerInfo()
+        : userId(0), rating(0), seatIdx(0)
+    {}
+};
+
 struct MatchResult {
-    int     roomId;
-    int     playerUserIds[MahjongConfig::PLAYER_COUNT];
-    int     playerRatings[MahjongConfig::PLAYER_COUNT];
-    int     playerCount;
-    bool    success;
+    int                         roomId;
+    std::vector<MatchPlayerInfo> players;
+    bool                        success;
 
     MatchResult()
-        : roomId(0), playerCount(0), success(false)
-    {
-        for (int i = 0; i < MahjongConfig::PLAYER_COUNT; ++i)
-        {
-            playerUserIds[i] = 0;
-            playerRatings[i] = 0;
-        }
-    }
+        : roomId(0), success(false)
+    {}
 };
 
 // ============================================================================
@@ -82,7 +88,9 @@ public:
 // ============================================================================
 // 跨服通信协议 - GameServer ←→ SessionServer
 // ============================================================================
-// 使用固定头 + 柔性数组模式, 避免 STL 依赖
+// 使用固定头 + 柔性数组模式
+// 注意: 跨服协议结构体保留固定大小数组, 因为它们用于网络序列化,
+//       需要确定的内存布局。业务层使用 STL 容器。
 // ============================================================================
 
 // --- 协议类型 ---
@@ -120,7 +128,7 @@ struct SS2GS_CreateRoom {
     int     gameMode;       // 游戏模式
     int     playerCount;    // 玩家数量
 
-    // 柔性数组: 玩家信息
+    // 柔性数组: 玩家信息 (网络协议, 保留固定大小)
     struct PlayerEntry {
         int userId;
         int rating;
@@ -208,18 +216,17 @@ namespace ClientProtocol {
 
     // 客户端请求结构体 (从 LuaTable 解析)
     struct ClientRequest {
-        RequestType::Enum type;
-        int     userId;
-        int     tile;           // 牌编码 (出牌/暗杠/加杠)
-        int     action;         // Action::Enum (声明动作)
-        int     chiTiles[3];    // 吃牌组合
+        RequestType::Enum   type;
+        int                 userId;
+        int                 tile;           // 牌编码 (出牌/暗杠/加杠)
+        int                 action;         // Action::Enum (声明动作)
+        ChiOption           chiChoice;      // 吃牌组合
+        std::string         chatMessage;    // 聊天消息
 
         ClientRequest()
             : type(RequestType::DISCARD)
             , userId(0), tile(0), action(0)
-        {
-            memset(chiTiles, 0, sizeof(chiTiles));
-        }
+        {}
     };
 }
 
@@ -235,12 +242,6 @@ public:
     void BindRoom(MahjongRoom* room);
 
     // 处理客户端请求 (核心入口)
-    // luaTable: 客户端发来的 Lua 协议表
-    // 返回: 是否处理成功
-    //
-    // 注意: 实际项目中 LuaTable 由引擎提供,
-    // 这里提供 ClientRequest 版本的纯 C++ 接口,
-    // 外层包一个 LuaTable 解析即可.
     bool OnClientRequest(const ClientProtocol::ClientRequest& req);
 
     // 处理 SessionServer 创建房间请求

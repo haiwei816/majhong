@@ -2,31 +2,31 @@
 // MahjongConfig.h - XML 配置加载
 // ============================================================================
 // 加载外部 XML 配置表, 支持番型配置、游戏参数、AI 参数等
-// 使用 TinyXML 风格 API (C++98 兼容)
+// 使用简易 XML 解析 (不依赖外部库)
 //
 // XML 配置文件示例见 mahjong_config.xml
-// C++98 严格模式
+// C++98 严格模式, 允许使用 STL 容器
 // ============================================================================
 
 #ifndef MAHJONG_CONFIG_LOADER_H
 #define MAHJONG_CONFIG_LOADER_H
 
 #include "MahjongDefs.h"
+#include <string>
+#include <vector>
 
 // ============================================================================
 // 番型配置条目
 // ============================================================================
 struct FanConfigEntry {
     int         fanType;        // FanType::Enum
-    char        name[32];       // 番型名称
+    std::string name;           // 番型名称
     int         value;          // 番数
     bool        enabled;        // 是否启用
 
     FanConfigEntry()
         : fanType(0), value(0), enabled(true)
-    {
-        memset(name, 0, sizeof(name));
-    }
+    {}
 };
 
 // ============================================================================
@@ -61,8 +61,6 @@ struct GameParamConfig {
 // ============================================================================
 class ConfigLoader {
 public:
-    static const int MAX_FAN_ENTRIES = 16;
-
     ConfigLoader();
     ~ConfigLoader();
 
@@ -74,8 +72,7 @@ public:
     const GameParamConfig& GetGameParams() const { return gameParams_; }
 
     // 获取番型配置
-    const FanConfigEntry* GetFanEntries() const { return fanEntries_; }
-    int GetFanEntryCount() const { return fanEntryCount_; }
+    const std::vector<FanConfigEntry>& GetFanEntries() const { return fanEntries_; }
 
     // 查询指定番型是否启用
     bool IsFanEnabled(int fanType) const;
@@ -84,19 +81,18 @@ public:
     int GetFanValue(int fanType) const;
 
 private:
-    GameParamConfig gameParams_;
-    FanConfigEntry  fanEntries_[MAX_FAN_ENTRIES];
-    int             fanEntryCount_;
+    GameParamConfig                 gameParams_;
+    std::vector<FanConfigEntry>     fanEntries_;
 
     // 解析辅助
-    bool ParseGameParams(const char* xmlContent);
-    bool ParseFanConfig(const char* xmlContent);
+    bool ParseGameParams(const std::string& xmlContent);
+    bool ParseFanConfig(const std::string& xmlContent);
 
     // 简易 XML 值提取 (不依赖外部库)
-    static bool ExtractTagInt(const char* xml, const char* tag, int& outVal);
-    static bool ExtractTagFloat(const char* xml, const char* tag, float& outVal);
-    static bool ExtractTagBool(const char* xml, const char* tag, bool& outVal);
-    static bool ExtractTagStr(const char* xml, const char* tag, char* outStr, int maxLen);
+    static bool ExtractTagInt(const std::string& xml, const std::string& tag, int& outVal);
+    static bool ExtractTagFloat(const std::string& xml, const std::string& tag, float& outVal);
+    static bool ExtractTagBool(const std::string& xml, const std::string& tag, bool& outVal);
+    static bool ExtractTagStr(const std::string& xml, const std::string& tag, std::string& outStr);
 
     // 禁止拷贝
     ConfigLoader(const ConfigLoader&);

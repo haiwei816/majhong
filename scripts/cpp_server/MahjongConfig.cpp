@@ -2,20 +2,19 @@
 // MahjongConfig.cpp - XML 配置加载实现
 // ============================================================================
 // 简易 XML 解析, 不依赖外部库 (TinyXML 等可替换)
-// C++98 严格模式
+// C++98 严格模式, 允许使用 STL 容器
 // ============================================================================
 
 #include "MahjongConfig.h"
 #include <cstdio>
-#include <cstring>
 #include <cstdlib>
+#include <cstring>
 
 // ============================================================================
 // 构造/析构
 // ============================================================================
 
 ConfigLoader::ConfigLoader()
-    : fanEntryCount_(0)
 {
 }
 
@@ -27,55 +26,41 @@ ConfigLoader::~ConfigLoader()
 // 简易 XML 标签值提取
 // ============================================================================
 
-bool ConfigLoader::ExtractTagInt(const char* xml, const char* tag, int& outVal)
+bool ConfigLoader::ExtractTagInt(const std::string& xml, const std::string& tag, int& outVal)
 {
-    char openTag[64];
-    char closeTag[64];
-    snprintf(openTag, sizeof(openTag), "<%s>", tag);
-    snprintf(closeTag, sizeof(closeTag), "</%s>", tag);
+    std::string openTag = "<" + tag + ">";
+    std::string closeTag = "</" + tag + ">";
 
-    const char* start = strstr(xml, openTag);
-    if (!start) return false;
-    start += strlen(openTag);
+    std::string::size_type start = xml.find(openTag);
+    if (start == std::string::npos) return false;
+    start += openTag.size();
 
-    const char* end = strstr(start, closeTag);
-    if (!end) return false;
+    std::string::size_type end = xml.find(closeTag, start);
+    if (end == std::string::npos) return false;
 
-    char buf[32];
-    int len = (int)(end - start);
-    if (len <= 0 || len >= (int)sizeof(buf)) return false;
-    memcpy(buf, start, len);
-    buf[len] = '\0';
-
-    outVal = atoi(buf);
+    std::string val = xml.substr(start, end - start);
+    outVal = atoi(val.c_str());
     return true;
 }
 
-bool ConfigLoader::ExtractTagFloat(const char* xml, const char* tag, float& outVal)
+bool ConfigLoader::ExtractTagFloat(const std::string& xml, const std::string& tag, float& outVal)
 {
-    char openTag[64];
-    char closeTag[64];
-    snprintf(openTag, sizeof(openTag), "<%s>", tag);
-    snprintf(closeTag, sizeof(closeTag), "</%s>", tag);
+    std::string openTag = "<" + tag + ">";
+    std::string closeTag = "</" + tag + ">";
 
-    const char* start = strstr(xml, openTag);
-    if (!start) return false;
-    start += strlen(openTag);
+    std::string::size_type start = xml.find(openTag);
+    if (start == std::string::npos) return false;
+    start += openTag.size();
 
-    const char* end = strstr(start, closeTag);
-    if (!end) return false;
+    std::string::size_type end = xml.find(closeTag, start);
+    if (end == std::string::npos) return false;
 
-    char buf[32];
-    int len = (int)(end - start);
-    if (len <= 0 || len >= (int)sizeof(buf)) return false;
-    memcpy(buf, start, len);
-    buf[len] = '\0';
-
-    outVal = (float)atof(buf);
+    std::string val = xml.substr(start, end - start);
+    outVal = (float)atof(val.c_str());
     return true;
 }
 
-bool ConfigLoader::ExtractTagBool(const char* xml, const char* tag, bool& outVal)
+bool ConfigLoader::ExtractTagBool(const std::string& xml, const std::string& tag, bool& outVal)
 {
     int val = 0;
     if (!ExtractTagInt(xml, tag, val)) return false;
@@ -83,24 +68,19 @@ bool ConfigLoader::ExtractTagBool(const char* xml, const char* tag, bool& outVal
     return true;
 }
 
-bool ConfigLoader::ExtractTagStr(const char* xml, const char* tag, char* outStr, int maxLen)
+bool ConfigLoader::ExtractTagStr(const std::string& xml, const std::string& tag, std::string& outStr)
 {
-    char openTag[64];
-    char closeTag[64];
-    snprintf(openTag, sizeof(openTag), "<%s>", tag);
-    snprintf(closeTag, sizeof(closeTag), "</%s>", tag);
+    std::string openTag = "<" + tag + ">";
+    std::string closeTag = "</" + tag + ">";
 
-    const char* start = strstr(xml, openTag);
-    if (!start) return false;
-    start += strlen(openTag);
+    std::string::size_type start = xml.find(openTag);
+    if (start == std::string::npos) return false;
+    start += openTag.size();
 
-    const char* end = strstr(start, closeTag);
-    if (!end) return false;
+    std::string::size_type end = xml.find(closeTag, start);
+    if (end == std::string::npos) return false;
 
-    int len = (int)(end - start);
-    if (len <= 0 || len >= maxLen) return false;
-    memcpy(outStr, start, len);
-    outStr[len] = '\0';
+    outStr = xml.substr(start, end - start);
     return true;
 }
 
@@ -124,20 +104,13 @@ bool ConfigLoader::LoadFromFile(const char* xmlPath)
         return false;
     }
 
-    char* buffer = (char*)malloc(fileSize + 1);
-    if (!buffer)
-    {
-        fclose(fp);
-        return false;
-    }
-
-    size_t readSize = fread(buffer, 1, fileSize, fp);
+    std::string buffer;
+    buffer.resize(fileSize);
+    size_t readSize = fread(&buffer[0], 1, fileSize, fp);
     fclose(fp);
-    buffer[readSize] = '\0';
+    buffer.resize(readSize);
 
     bool ok = ParseGameParams(buffer) && ParseFanConfig(buffer);
-
-    free(buffer);
     return ok;
 }
 
@@ -145,21 +118,23 @@ bool ConfigLoader::LoadFromFile(const char* xmlPath)
 // 解析游戏参数
 // ============================================================================
 
-bool ConfigLoader::ParseGameParams(const char* xmlContent)
+bool ConfigLoader::ParseGameParams(const std::string& xmlContent)
 {
     // 查找 <GameParams> 区段
-    const char* section = strstr(xmlContent, "<GameParams>");
-    if (!section) return true;  // 可选区段, 不存在不算错
+    if (xmlContent.find("<GameParams>") == std::string::npos)
+    {
+        return true;  // 可选区段, 不存在不算错
+    }
 
-    ExtractTagInt(section, "baseScore", gameParams_.baseScore);
-    ExtractTagInt(section, "initialScore", gameParams_.initialScore);
-    ExtractTagInt(section, "turnTimeoutSec", gameParams_.turnTimeoutSec);
-    ExtractTagInt(section, "claimTimeoutSec", gameParams_.claimTimeoutSec);
-    ExtractTagInt(section, "maxRounds", gameParams_.maxRounds);
-    ExtractTagFloat(section, "aiThinkMin", gameParams_.aiThinkMin);
-    ExtractTagFloat(section, "aiThinkMax", gameParams_.aiThinkMax);
-    ExtractTagBool(section, "allowChi", gameParams_.allowChi);
-    ExtractTagBool(section, "allowJiaKong", gameParams_.allowJiaKong);
+    ExtractTagInt(xmlContent, "baseScore", gameParams_.baseScore);
+    ExtractTagInt(xmlContent, "initialScore", gameParams_.initialScore);
+    ExtractTagInt(xmlContent, "turnTimeoutSec", gameParams_.turnTimeoutSec);
+    ExtractTagInt(xmlContent, "claimTimeoutSec", gameParams_.claimTimeoutSec);
+    ExtractTagInt(xmlContent, "maxRounds", gameParams_.maxRounds);
+    ExtractTagFloat(xmlContent, "aiThinkMin", gameParams_.aiThinkMin);
+    ExtractTagFloat(xmlContent, "aiThinkMax", gameParams_.aiThinkMax);
+    ExtractTagBool(xmlContent, "allowChi", gameParams_.allowChi);
+    ExtractTagBool(xmlContent, "allowJiaKong", gameParams_.allowJiaKong);
 
     return true;
 }
@@ -168,60 +143,65 @@ bool ConfigLoader::ParseGameParams(const char* xmlContent)
 // 解析番型配置
 // ============================================================================
 
-bool ConfigLoader::ParseFanConfig(const char* xmlContent)
+bool ConfigLoader::ParseFanConfig(const std::string& xmlContent)
 {
-    fanEntryCount_ = 0;
+    fanEntries_.clear();
 
-    const char* cursor = xmlContent;
-    while (fanEntryCount_ < MAX_FAN_ENTRIES)
+    std::string::size_type cursor = 0;
+    while (true)
     {
-        const char* fanStart = strstr(cursor, "<Fan ");
-        if (!fanStart) break;
+        std::string::size_type fanStart = xmlContent.find("<Fan ", cursor);
+        if (fanStart == std::string::npos) break;
 
-        const char* fanEnd = strstr(fanStart, "/>");
-        if (!fanEnd) fanEnd = strstr(fanStart, "</Fan>");
-        if (!fanEnd) break;
+        std::string::size_type fanEnd = xmlContent.find("/>", fanStart);
+        std::string::size_type fanEnd2 = xmlContent.find("</Fan>", fanStart);
+        if (fanEnd == std::string::npos && fanEnd2 == std::string::npos) break;
 
-        // 提取 attributes: type="0" name="平胡" value="1" enabled="1"
-        FanConfigEntry& entry = fanEntries_[fanEntryCount_];
+        // 取较早的结束位置
+        if (fanEnd2 != std::string::npos &&
+            (fanEnd == std::string::npos || fanEnd2 < fanEnd))
+        {
+            fanEnd = fanEnd2;
+        }
+
+        std::string fanTag = xmlContent.substr(fanStart, fanEnd - fanStart + 2);
+
+        FanConfigEntry entry;
 
         // type
-        const char* typeAttr = strstr(fanStart, "type=\"");
-        if (typeAttr && typeAttr < fanEnd)
+        std::string::size_type typePos = fanTag.find("type=\"");
+        if (typePos != std::string::npos)
         {
-            entry.fanType = atoi(typeAttr + 6);
+            entry.fanType = atoi(fanTag.c_str() + typePos + 6);
         }
 
         // name
-        const char* nameAttr = strstr(fanStart, "name=\"");
-        if (nameAttr && nameAttr < fanEnd)
+        std::string::size_type namePos = fanTag.find("name=\"");
+        if (namePos != std::string::npos)
         {
-            nameAttr += 6;
-            const char* nameEnd = strchr(nameAttr, '"');
-            if (nameEnd)
+            namePos += 6;
+            std::string::size_type nameEnd = fanTag.find('"', namePos);
+            if (nameEnd != std::string::npos)
             {
-                int len = (int)(nameEnd - nameAttr);
-                if (len >= (int)sizeof(entry.name)) len = sizeof(entry.name) - 1;
-                memcpy(entry.name, nameAttr, len);
-                entry.name[len] = '\0';
+                entry.name = fanTag.substr(namePos, nameEnd - namePos);
             }
         }
 
         // value
-        const char* valAttr = strstr(fanStart, "value=\"");
-        if (valAttr && valAttr < fanEnd)
+        std::string::size_type valPos = fanTag.find("value=\"");
+        if (valPos != std::string::npos)
         {
-            entry.value = atoi(valAttr + 7);
+            entry.value = atoi(fanTag.c_str() + valPos + 7);
         }
 
         // enabled
-        const char* enAttr = strstr(fanStart, "enabled=\"");
-        if (enAttr && enAttr < fanEnd)
+        std::string::size_type enPos = fanTag.find("enabled=\"");
+        if (enPos != std::string::npos)
         {
-            entry.enabled = (atoi(enAttr + 9) != 0);
+            entry.enabled = (atoi(fanTag.c_str() + enPos + 9) != 0);
         }
 
-        ++fanEntryCount_;
+        fanEntries_.push_back(entry);
         cursor = fanEnd + 1;
     }
 
@@ -234,7 +214,7 @@ bool ConfigLoader::ParseFanConfig(const char* xmlContent)
 
 bool ConfigLoader::IsFanEnabled(int fanType) const
 {
-    for (int i = 0; i < fanEntryCount_; ++i)
+    for (size_t i = 0; i < fanEntries_.size(); ++i)
     {
         if (fanEntries_[i].fanType == fanType)
         {
@@ -246,7 +226,7 @@ bool ConfigLoader::IsFanEnabled(int fanType) const
 
 int ConfigLoader::GetFanValue(int fanType) const
 {
-    for (int i = 0; i < fanEntryCount_; ++i)
+    for (size_t i = 0; i < fanEntries_.size(); ++i)
     {
         if (fanEntries_[i].fanType == fanType)
         {
