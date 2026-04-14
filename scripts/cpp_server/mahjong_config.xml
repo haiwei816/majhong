@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ============================================================ -->
+<!-- mahjong_config.xml - 麻将游戏配置表                          -->
+<!-- 由 ConfigLoader::LoadFromFile() 加载                         -->
+<!-- ============================================================ -->
+
+<MahjongConfig>
+
+    <!-- ======================================================== -->
+    <!-- 游戏参数                                                  -->
+    <!-- ======================================================== -->
+    <GameParams>
+        <baseScore>8</baseScore>              <!-- 基础底分 -->
+        <initialScore>500</initialScore>      <!-- 初始积分 -->
+        <turnTimeoutSec>15</turnTimeoutSec>   <!-- 出牌超时(秒) -->
+        <claimTimeoutSec>15</claimTimeoutSec> <!-- 吃碰杠胡响应超时(秒) -->
+        <maxRounds>0</maxRounds>              <!-- 最大局数, 0=无限 -->
+        <aiThinkMin>2.0</aiThinkMin>          <!-- AI最短思考时间(秒) -->
+        <aiThinkMax>3.0</aiThinkMax>          <!-- AI最长思考时间(秒) -->
+        <allowChi>1</allowChi>                <!-- 是否允许吃 (1=是, 0=否) -->
+        <allowJiaKong>1</allowJiaKong>        <!-- 是否允许加杠 -->
+    </GameParams>
+
+    <!-- ======================================================== -->
+    <!-- 番型配置                                                  -->
+    <!-- type: FanType::Enum 对应值                                -->
+    <!-- value: 番数 (可调整)                                      -->
+    <!-- enabled: 1=启用, 0=禁用                                   -->
+    <!-- ======================================================== -->
+    <FanList>
+        <Fan type="0" name="平胡"     value="1" enabled="1" />
+        <Fan type="1" name="自摸"     value="1" enabled="1" />
+        <Fan type="2" name="碰碰胡"   value="2" enabled="1" />
+        <Fan type="3" name="清一色"   value="4" enabled="1" />
+        <Fan type="4" name="混一色"   value="2" enabled="1" />
+        <Fan type="5" name="七对子"   value="4" enabled="1" />
+        <Fan type="6" name="大四喜"   value="8" enabled="1" />
+        <Fan type="7" name="小四喜"   value="6" enabled="1" />
+        <Fan type="8" name="字一色"   value="8" enabled="1" />
+        <Fan type="9" name="一条龙"   value="2" enabled="1" />
+    </FanList>
+
+</MahjongConfig>

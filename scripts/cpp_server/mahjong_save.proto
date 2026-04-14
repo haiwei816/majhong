@@ -1,0 +1,114 @@
+// ============================================================================
+// mahjong_save.proto - 麻将存档 Protobuf 定义
+// ============================================================================
+// 用于持久化: 玩家存档、对局录像、断线重连恢复
+// ============================================================================
+
+syntax = "proto2";
+
+package mahjong;
+
+// ============================================================================
+// 牌编码 (与 C++ 一致: suit * 100 + value)
+// ============================================================================
+
+// 副露数据
+message MeldData {
+    required int32 type       = 1;  // MeldType::Enum
+    repeated int32 tiles      = 2;  // 组成牌
+    optional int32 fromPlayer = 3;  // 来源玩家 (-1=暗杠)
+}
+
+// 玩家快照
+message PlayerSnapshot {
+    required int32  playerIdx       = 1;
+    required int32  userId          = 2;
+    required int32  wind            = 3;  // 座风
+    required bool   isHuman         = 4;
+    required int32  score           = 5;
+    required int32  cumulativeScore = 6;
+
+    repeated int32     hand     = 10; // 手牌
+    repeated MeldData  melds    = 11; // 副露
+    repeated int32     discards = 12; // 出牌记录
+}
+
+// 番型记录
+message FanRecord {
+    required int32  fanType  = 1;  // FanType::Enum
+    required int32  fanValue = 2;
+    required string fanName  = 3;
+}
+
+// 一局结果
+message RoundResult {
+    required int32  winnerIdx    = 1;  // -1 流局
+    required bool   isZiMo       = 2;
+    required int32  winTile      = 3;
+    required int32  totalScore   = 4;
+
+    repeated FanRecord fans      = 5;
+    repeated int32 scoreDeltas   = 6;  // 每个玩家的分数变化
+}
+
+// 操作记录 (用于回放)
+message ActionRecord {
+    required int32  seq         = 1;  // 序号
+    required int32  playerIdx   = 2;
+    required int32  actionType  = 3;  // Action::Enum
+    required int32  tile        = 4;
+    optional int32  timestamp   = 5;  // 毫秒时间戳
+
+    // 吃牌组合
+    repeated int32  chiTiles    = 10;
+}
+
+// ============================================================================
+// 房间快照 (断线重连恢复)
+// ============================================================================
+message RoomSnapshot {
+    required int32  roomId         = 1;
+    required int32  state          = 2;  // GameState::Enum
+    required int32  currentPlayer  = 3;
+    required int32  dealer         = 4;
+    required int32  turnCount      = 5;
+    required int32  discardTile    = 6;
+    required int32  discardPlayer  = 7;
+    required int32  drawnTile      = 8;
+
+    repeated int32  wall           = 10; // 剩余牌墙
+    repeated PlayerSnapshot players = 11;
+}
+
+// ============================================================================
+// 对局录像 (完整记录)
+// ============================================================================
+message GameReplay {
+    required int32          roomId      = 1;
+    required int64          startTime   = 2;  // Unix 时间戳
+    required int64          endTime     = 3;
+
+    repeated PlayerSnapshot initialState = 10; // 初始发牌状态
+    repeated ActionRecord   actions      = 11; // 全部操作记录
+    optional RoundResult    result       = 12; // 结局
+}
+
+// ============================================================================
+// 玩家存档 (跨局持久化)
+// ============================================================================
+message PlayerSaveData {
+    required int32  userId          = 1;
+    required string nickname        = 2;
+    required int32  totalScore      = 3;  // 累计积分
+    required int32  totalGames      = 4;  // 总局数
+    required int32  totalWins       = 5;  // 总胜局
+    required int32  rating          = 6;  // ELO/段位
+    required int64  lastLoginTime   = 7;
+
+    // 成就统计
+    optional int32  ziMoCount       = 10;
+    optional int32  qingYiSeCount   = 11;
+    optional int32  qiDuiCount      = 12;
+    optional int32  maxFan          = 13; // 最大番数
+    optional int32  maxScore        = 14; // 单局最高分
+}
