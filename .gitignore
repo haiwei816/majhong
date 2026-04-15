@@ -1,25 +1,2 @@
-# 构建产物
 .build/
 dist/
-
-# 引擎内部文件（只读，非用户代码）
-engine-docs/
-examples/
-templates/
-urhox-libs/
-lua-tools/
-schemas/
-.emmylua/
-
-# 项目配置（自动生成）
-.project/
-.cli/
-.tmp/
-.claude/
-.agent/
-
-# 日志
-logs/
-
-# 元数据
-*.meta
